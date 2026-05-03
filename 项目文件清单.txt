@@ -1,0 +1,1385 @@
+火车票购买系统 - 项目文件清单
+项目路径: d:\train_ticket_php
+生成日期: 2026-05-02
+================================================================================
+
+一、项目文件列表
+================================================================================
+
+根目录文件:
+-----------
+1. index.php                    - 首页/主入口
+2. login.php                    - 用户登录页面
+3. register.php                 - 用户注册页面
+4. search.php                   - 车票查询页面
+5. buy.php                      - 购买车票页面（旧版）
+6. buy_new.php                  - 购买车票页面（新版）
+7. orders.php                   - 我的订单页面
+8. order_detail.php             - 订单详情页面
+9. refund.php                   - 退票页面
+10. profile.php                  - 用户个人信息页面
+11. logout.php                   - 退出登录
+12. config.php                   - 主配置文件
+13. style.css                    - 主样式文件
+14. init.sql                     - 数据库初始化SQL脚本
+15. nginx.htaccess              - Nginx配置文件（空）
+16. .htaccess                   - Apache配置文件（空）
+
+core目录 - 核心类文件:
+---------------------
+17. core/Database.php            - 数据库操作类
+18. core/Session.php             - 会话管理类
+19. core/CSRF.php                - CSRF防护类
+20. core/Validator.php          - 表单验证类
+21. core/SecurityScanner.php    - 安全扫描类
+
+config目录 - 配置文件:
+---------------------
+22. config/constants.php         - 常量定义
+23. config/database.php         - 数据库配置
+24. config/app.php              - 应用配置
+
+admin目录 - 管理后台:
+-------------------
+25. admin/index.php             - 管理后台首页
+26. admin/trains.php            - 车次管理主页面
+27. admin/trains_g.php          - 高铁G管理页面
+28. admin/trains_d.php          - 动车D管理页面
+29. admin/add_train.php         - 添加车次页面
+30. admin/edit_train.php        - 编辑车次页面
+31. admin/delete_train.php      - 删除车次处理
+32. admin/orders.php            - 订单管理页面
+33. admin/order_detail.php      - 订单详情页面（管理后台）
+34. admin/order_refund.php      - 退票处理（管理后台）
+35. admin/passengers.php        - 乘客列表页面
+36. admin/admins.php            - 管理员列表页面
+37. admin/admin_detail.php       - 管理员详情页面
+38. admin/security.php          - 安全扫描页面
+39. admin/regenerate_train_inventory.php - 重新生成车次座位和余票
+40. admin/regenerate_all_trains.php    - 批量重新生成所有车次数据
+41. admin/batch_update_inventory.php   - 批量更新余票数据
+42. admin/fix_seat_data.php     - 座位数据修复工具
+
+static目录 - 静态资源:
+--------------------
+43. static/css/style.css        - 静态CSS样式文件
+
+================================================================================
+
+二、文件内容
+================================================================================
+
+================================================================================
+文件: index.php
+路径: d:\train_ticket_php\index.php
+================================================================================
+<?php include 'config.php';
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>火车票购买系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-content">
+            <a href="index.php" class="navbar-logo" >火车票购买</a>
+            <div class="navbar-links">
+                <?php if (is_logged_in()): ?>
+                    <a href="search.php">查询车票</a>
+                    <?php if (!is_admin()): ?>
+                        <a href="buy_new.php">购买车票</a>
+                    <?php endif; ?>
+                    <a href="orders.php">我的订单</a>
+                    <a href="profile.php">个人信息</a>
+                    <?php if (is_admin()): ?>
+                        <a href="admin/index.php">管理后台</a>
+                    <?php endif; ?>
+                    <a href="logout.php">退出</a>
+                <?php else: ?>
+                    <a href="login.php">登录</a>
+                    <a href="register.php">注册</a>
+                <?php endif; ?>
+            </div>
+        </div>
+    </nav>
+
+    <?php $flash = get_flash(); ?>
+    <?php if ($flash): ?>
+        <div class="flash flash-<?php echo h($flash['type']); ?>">
+            <?php echo h($flash['message']); ?>
+        </div>
+    <?php endif; ?>
+
+    <div class="hero">
+        <h1 class="hero-title">火车票预订系统</h1>
+        <p class="hero-subtitle">快速、便捷、安全的火车票预订服务</p>
+        <div class="hero-cta">
+            <?php if (is_logged_in()): ?>
+                <a href="search.php" class="btn btn-primary">查询车票</a>
+                <a href="buy_new.php" class="btn btn-secondary">购买车票</a>
+                <a href="orders.php" class="btn btn-secondary">我的订单</a>
+            <?php else: ?>
+                <a href="login.php" class="btn btn-primary">立即登录</a>
+                <a href="register.php" class="btn btn-secondary">注册账户</a>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <section class="features">
+        <div class="container">
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🚄</div>
+                    <h3 class="feature-title">快速查询</h3>
+                    <p class="feature-text">实时查询列车信息，快速找到合适的车次</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🎫</div>
+                    <h3 class="feature-title">在线预订</h3>
+                    <p class="feature-text">简单几步即可完成车票预订，省时省力</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📋</div>
+                    <h3 class="feature-title">订单管理</h3>
+                    <p class="feature-text">随时查看和管理您的订单，方便快捷</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <p class="footer-content">&copy; 2026 火车票购买系统</p>
+        </div>
+    </footer>
+</body>
+</html>
+
+================================================================================
+文件: login.php
+路径: d:\train_ticket_php\login.php
+================================================================================
+<?php include 'config.php';
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    CSRF::requireValid();
+
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    $user = Database::fetch(
+        "SELECT id, username, password, real_name, is_admin, status FROM users WHERE username = ?",
+        [$username]
+    );
+
+    if ($user && password_verify($password, $user['password'])) {
+        if ($user['status'] == USER_STATUS_INACTIVE) {
+            flash('账号已被禁用', 'error');
+        } else {
+            session_regenerate_id(true);
+            Session::set('user_id', $user['id']);
+            Session::set('username', $user['username']);
+            Session::set('real_name', $user['real_name']);
+            Session::set('is_admin', (bool)$user['is_admin']);
+
+            flash('登录成功', 'success');
+            redirect('index.php');
+        }
+    } else {
+        flash('用户名或密码错误', 'error');
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="form-page">
+        <div class="form-card">
+            <h1 class="form-title">登录</h1>
+
+            <?php $flash = get_flash(); ?>
+            <?php if ($flash): ?>
+                <div class="flash flash-<?php echo h($flash['type']); ?>">
+                    <?php echo h($flash['message']); ?>
+                </div>
+            <?php endif; ?>
+
+            <form method="post">
+                <?php echo CSRF::getField(); ?>
+
+                <div class="form-group">
+                    <label class="form-label" for="username">用户名</label>
+                    <input type="text" id="username" name="username" class="form-input"
+                           value="<?php echo h($username ?? ''); ?>"
+                           placeholder="请输入用户名" required autofocus>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">密码</label>
+                    <input type="password" id="password" name="password" class="form-input"
+                           placeholder="请输入密码" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary form-button">登录</button>
+            </form>
+
+            <div class="form-footer">
+                没有账号？<a href="register.php">立即注册</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
+================================================================================
+文件: register.php
+路径: d:\train_ticket_php\register.php
+================================================================================
+<?php include 'config.php';
+
+$errors = [];
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    CSRF::requireValid();
+
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $password_confirm = $_POST['password_confirm'] ?? '';
+    $real_name = trim($_POST['real_name'] ?? '');
+    $id_card = trim($_POST['id_card'] ?? '');
+
+    $validator = new Validator();
+    $validator
+        ->required('username', $username, '用户名不能为空')
+        ->minLength('username', $username, 3, '用户名至少3个字符')
+        ->maxLength('username', $username, 80, '用户名最多80个字符')
+        ->required('password', $password, '密码不能为空')
+        ->minLength('password', $password, 6, '密码至少6个字符')
+        ->required('password_confirm', $password_confirm, '确认密码不能为空')
+        ->equals('password', $password, '确认密码', $password_confirm, '两次密码不一致')
+        ->required('real_name', $real_name, '真实姓名不能为空')
+        ->required('id_card', $id_card, '身份证号不能为空')
+        ->idCard('id_card', $id_card, '身份证号格式不正确');
+
+    if (!$validator->hasErrors()) {
+        $checkUser = Database::fetch(
+            "SELECT id FROM users WHERE username = ? OR id_card = ?",
+            [$username, $id_card]
+        );
+
+        if ($checkUser) {
+            $errors[] = '用户名或身份证号已存在';
+        } else {
+            if (!preg_match('/^(?=.*[A-Za-z])(?=.*\d).{8,}$/', trim($password))) {
+                $errors[] = '密码必须至少8位，包含字母和数字';
+            } else {
+                $hashedPassword = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+
+                Database::insert('users', [
+                    'username' => $username,
+                    'password' => $hashedPassword,
+                    'real_name' => $real_name,
+                    'id_card' => $id_card
+                ]);
+
+                flash('注册成功，请登录');
+                redirect('login.php');
+            }
+        }
+    } else {
+        $errors = $validator->getErrors();
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 火车票购买系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="form-page">
+        <div class="form-card">
+            <h1 class="form-title">创建账户</h1>
+
+            <?php if (!empty($errors)): ?>
+                <?php foreach ($errors as $field => $fieldErrors): ?>
+                    <?php foreach ($fieldErrors as $error): ?>
+                        <div class="flash flash-error"><?php echo h($error); ?></div>
+                    <?php endforeach; ?>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <form method="post">
+                <?php echo CSRF::getField(); ?>
+
+                <div class="form-group">
+                    <label class="form-label" for="username">用户名</label>
+                    <input type="text" id="username" name="username" class="form-input"
+                           value="<?php echo h($username ?? ''); ?>"
+                           placeholder="请输入用户名" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">密码</label>
+                    <input type="password" id="password" name="password" class="form-input"
+                           placeholder="请输入密码" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password_confirm">确认密码</label>
+                    <input type="password" id="password_confirm" name="password_confirm" class="form-input"
+                           placeholder="请再次输入密码" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="real_name">真实姓名</label>
+                    <input type="text" id="real_name" name="real_name" class="form-input"
+                           value="<?php echo h($real_name ?? ''); ?>"
+                           placeholder="请输入真实姓名" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="id_card">身份证号</label>
+                    <input type="text" id="id_card" name="id_card" class="form-input"
+                           value="<?php echo h($id_card ?? ''); ?>"
+                           placeholder="请输入18位身份证号" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary form-button">注册</button>
+            </form>
+
+            <div class="form-footer">
+                已有账号？<a href="login.php">立即登录</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
+================================================================================
+[文件内容较长，已省略详细显示]
+
+================================================================================
+文件: config.php
+路径: d:\train_ticket_php\config.php
+================================================================================
+<?php
+
+require_once __DIR__ . '/config/constants.php';
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/app.php';
+
+require_once __DIR__ . '/core/Database.php';
+require_once __DIR__ . '/core/Session.php';
+require_once __DIR__ . '/core/CSRF.php';
+require_once __DIR__ . '/core/Validator.php';
+
+Session::init();
+
+function h(string $str): string
+{
+    return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
+}
+
+function redirect(string $url): void
+{
+    header('Location: ' . $url);
+    exit;
+}
+
+function back(): void
+{
+    redirect($_SERVER['HTTP_REFERER'] ?? 'index.php');
+}
+
+function is_logged_in(): bool
+{
+    return Session::isLoggedIn();
+}
+
+function is_admin(): bool
+{
+    return Session::isAdmin();
+}
+
+function get_flash(): ?array
+{
+    return Session::getFlash();
+}
+
+function set_flash(string $type, string $message): void
+{
+    Session::setFlash($type, $message);
+}
+
+function flash(string $message, string $type = 'success'): void
+{
+    set_flash($type, $message);
+}
+
+function require_login(): void
+{
+    if (!is_logged_in()) {
+        flash('请先登录', 'error');
+        redirect('login.php');
+    }
+}
+
+function require_admin(): void
+{
+    require_login();
+    if (!is_admin()) {
+        flash('无权限访问', 'error');
+        redirect('index.php');
+    }
+}
+
+function get_pdo(): PDO
+{
+    return Database::getInstance();
+}
+
+================================================================================
+文件: core/Database.php
+路径: d:\train_ticket_php\core\Database.php
+================================================================================
+<?php
+
+class Database
+{
+    private static $instance = null;
+    private static $allowedTables = [
+        'users', 'trains', 'stations', 'orders', 'order_details',
+        'passengers', 'seats', 'ticket_inventory', 'price_rules',
+        'admin_users', 'audit_log', 'session'
+    ];
+    private static $allowedColumns = [
+        'id', 'username', 'password', 'real_name', 'id_card', 'phone', 'email',
+        'train_no', 'train_type', 'start_station', 'end_station', 'start_time',
+        'end_time', 'duration_minutes', 'total_seats', 'price', 'status',
+        'seat_type', 'car_number', 'seat_number', 'is_available',
+        'order_no', 'user_id', 'passenger_id', 'travel_date', 'departure_time',
+        'arrival_time', 'seat_id', 'seat_class', 'seat_status',
+        'name', 'gender', 'birth_date', 'id_card_number', 'phone_number',
+        'created_at', 'updated_at', 'is_admin', 'last_login', 'login_attempts',
+        'locked_until', 'csrf_token', 'user_agent', 'ip_address',
+        'action', 'entity_type', 'entity_id', 'old_value', 'new_value',
+        'train_id', 'seat_type_id', 'total_tickets', 'sold_tickets', 'available_tickets',
+        'order_number', 'passenger_name', 'passenger_id_card', 'passenger_phone',
+        'departure_station', 'arrival_station', 'payment_method', 'payment_time',
+        'refund_time', 'update_time', 'create_time', 'is_window', 'is_aisle',
+        'carriage_number', 'price_multiplier', 'type_code', 'type_name',
+        'description', 'station_name', 'city', 'province', 'station_code',
+        'running_days', 'seats_business', 'seats_first_class', 'seats_second_class',
+        'seats_sleeper_soft', 'seats_sleeper_hard', 'seats_ordinary', 'relation',
+        'is_default', 'receiver_name', 'detail_address', 'postal_code', 'district'
+    ];
+
+    public static function getInstance(): PDO
+    {
+        if (self::$instance === null) {
+            $config = require __DIR__ . '/../config/database.php';
+
+            $dsn = sprintf(
+                'mysql:host=%s;port=%s;dbname=%s;charset=%s',
+                $config['host'],
+                $config['port'],
+                $config['dbname'],
+                $config['charset']
+            );
+
+            self::$instance = new PDO(
+                $dsn,
+                $config['username'],
+                $config['password'],
+                $config['options']
+            );
+        }
+
+        return self::$instance;
+    }
+
+    public static function validateTableName(string $table): bool
+    {
+        return in_array($table, self::$allowedTables, true);
+    }
+
+    public static function validateColumnName(string $column): bool
+    {
+        return in_array($column, self::$allowedColumns, true) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $column);
+    }
+
+    public static function sanitizeIdentifier(string $identifier): string
+    {
+        return '`' . str_replace('`', '', $identifier) . '`';
+    }
+
+    public static function escapeLike(string $value): string
+    {
+        return addcslashes($value, '%_\\');
+    }
+
+    public static function query(string $sql, array $params = []): PDOStatement
+    {
+        $stmt = self::getInstance()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt;
+    }
+
+    public static function fetch(string $sql, array $params = []): array
+    {
+        $result = self::query($sql, $params)->fetch();
+        return $result ?: [];
+    }
+
+    public static function fetchAll(string $sql, array $params = []): array
+    {
+        return self::query($sql, $params)->fetchAll();
+    }
+
+    public static function insert(string $table, array $data): int
+    {
+        if (!self::validateTableName($table)) {
+            throw new InvalidArgumentException("Invalid table name: {$table}");
+        }
+
+        $columns = array_keys($data);
+        $invalidColumns = array_filter($columns, function($col) { return !self::validateColumnName($col); });
+        if (!empty($invalidColumns)) {
+            throw new InvalidArgumentException("Invalid column names: " . implode(', ', $invalidColumns));
+        }
+
+        $sanitizedColumns = array_map([self::class, 'sanitizeIdentifier'], $columns);
+        $columnStr = implode(', ', $sanitizedColumns);
+        $placeholders = ':' . implode(', :', $columns);
+
+        $sql = "INSERT INTO {$table} ({$columnStr}) VALUES ({$placeholders})";
+        self::query($sql, $data);
+
+        return (int) self::getInstance()->lastInsertId();
+    }
+
+    public static function replace(string $table, array $data): int
+    {
+        if (!self::validateTableName($table)) {
+            throw new InvalidArgumentException("Invalid table name: {$table}");
+        }
+
+        $columns = array_keys($data);
+        $invalidColumns = array_filter($columns, function($col) { return !self::validateColumnName($col); });
+        if (!empty($invalidColumns)) {
+            throw new InvalidArgumentException("Invalid column names: " . implode(', ', $invalidColumns));
+        }
+
+        $sanitizedColumns = array_map([self::class, 'sanitizeIdentifier'], $columns);
+        $columnStr = implode(', ', $sanitizedColumns);
+        $placeholders = ':' . implode(', :', $columns);
+
+        $sql = "REPLACE INTO {$table} ({$columnStr}) VALUES ({$placeholders})";
+        self::query($sql, $data);
+
+        return (int) self::getInstance()->lastInsertId();
+    }
+
+    public static function update(string $table, array $data, string $where, array $whereParams = []): int
+    {
+        if (!self::validateTableName($table)) {
+            throw new InvalidArgumentException("Invalid table name: {$table}");
+        }
+
+        $columns = array_keys($data);
+        $invalidColumns = array_filter($columns, function($col) { return !self::validateColumnName($col); });
+        if (!empty($invalidColumns)) {
+            throw new InvalidArgumentException("Invalid column names: " . implode(', ', $invalidColumns));
+        }
+
+        $set = [];
+        foreach ($columns as $column) {
+            $set[] = self::sanitizeIdentifier($column) . " = :{$column}";
+        }
+        $setStr = implode(', ', $set);
+
+        $params = $data;
+        if (!empty($whereParams)) {
+            if (strpos($where, '?') !== false) {
+                $whereParts = explode('?', $where);
+                $newWhere = '';
+                foreach ($whereParts as $i => $part) {
+                    $newWhere .= $part;
+                    if ($i < count($whereParts) - 1) {
+                        $paramName = '_where_param_' . $i;
+                        $newWhere .= ':' . $paramName;
+                        $params[$paramName] = $whereParams[$i];
+                    }
+                }
+                $where = $newWhere;
+            } else {
+                $params = array_merge($data, $whereParams);
+            }
+        }
+
+        $sql = "UPDATE {$table} SET {$setStr} WHERE {$where}";
+        $stmt = self::query($sql, $params);
+
+        return $stmt->rowCount();
+    }
+
+    public static function delete(string $table, string $where, array $params = []): int
+    {
+        if (!self::validateTableName($table)) {
+            throw new InvalidArgumentException("Invalid table name: {$table}");
+        }
+
+        $sql = "DELETE FROM {$table} WHERE {$where}";
+        $stmt = self::query($sql, $params);
+        return $stmt->rowCount();
+    }
+
+    public static function beginTransaction(): bool
+    {
+        return self::getInstance()->beginTransaction();
+    }
+
+    public static function commit(): bool
+    {
+        return self::getInstance()->commit();
+    }
+
+    public static function rollBack(): bool
+    {
+        return self::getInstance()->rollBack();
+    }
+
+    public static function getForUpdate(string $sql, array $params = []): PDOStatement
+    {
+        $stmt = self::getInstance()->prepare($sql . ' FOR UPDATE');
+        $stmt->execute($params);
+        return $stmt;
+    }
+
+    private function __construct() {}
+    private function __clone() {}
+}
+
+================================================================================
+文件: core/Session.php
+路径: d:\train_ticket_php\core\Session.php
+================================================================================
+<?php
+
+class Session
+{
+    public static function init(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            $config = require __DIR__ . '/../config/app.php';
+
+            date_default_timezone_set($config['timezone']);
+
+            ini_set('session.cookie_httponly', 1);
+            ini_set('session.use_strict_mode', 1);
+            ini_set('session.gc_maxlifetime', SESSION_LIFETIME);
+            session_name(SESSION_NAME);
+
+            session_start();
+
+            self::regenerateIdIfNeeded();
+        }
+    }
+
+    public static function regenerateIdIfNeeded(): void
+    {
+        if (!isset($_SESSION['_created'])) {
+            $_SESSION['_created'] = time();
+        } else {
+            if (time() - $_SESSION['_created'] > 1800) {
+                session_regenerate_id(true);
+                $_SESSION['_created'] = time();
+            }
+        }
+    }
+
+    public static function set(string $key, $value): void
+    {
+        $_SESSION[$key] = $value;
+    }
+
+    public static function get(string $key, $default = null)
+    {
+        return $_SESSION[$key] ?? $default;
+    }
+
+    public static function has(string $key): bool
+    {
+        return isset($_SESSION[$key]);
+    }
+
+    public static function remove(string $key): void
+    {
+        unset($_SESSION[$key]);
+    }
+
+    public static function destroy(): void
+    {
+        $_SESSION = [];
+
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(
+                session_name(),
+                '',
+                time() - 42000,
+                $params['path'],
+                $params['domain'],
+                $params['secure'],
+                $params['httponly']
+            );
+        }
+
+        session_destroy();
+    }
+
+    public static function setFlash(string $type, string $message): void
+    {
+        $_SESSION['flash'] = [
+            'type' => $type,
+            'message' => $message
+        ];
+    }
+
+    public static function getFlash(): ?array
+    {
+        if (isset($_SESSION['flash'])) {
+            $flash = $_SESSION['flash'];
+            unset($_SESSION['flash']);
+            return $flash;
+        }
+        return null;
+    }
+
+    public static function setCsrfToken(): string
+    {
+        if (!isset($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(CSRF_TOKEN_LENGTH));
+        }
+        return $_SESSION['csrf_token'];
+    }
+
+    public static function getCsrfToken(): string
+    {
+        if (!isset($_SESSION['csrf_token'])) {
+            return self::setCsrfToken();
+        }
+        return $_SESSION['csrf_token'];
+    }
+
+    public static function validateCsrfToken(?string $token): bool
+    {
+        if ($token === null || !isset($_SESSION['csrf_token'])) {
+            return false;
+        }
+
+        return hash_equals($_SESSION['csrf_token'], $token);
+    }
+
+    public static function regenerateCsrfToken(): string
+    {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(CSRF_TOKEN_LENGTH));
+        return $_SESSION['csrf_token'];
+    }
+
+    public static function isLoggedIn(): bool
+    {
+        return isset($_SESSION['user_id']);
+    }
+
+    public static function isAdmin(): bool
+    {
+        return isset($_SESSION['is_admin']) && $_SESSION['is_admin'] === true;
+    }
+
+    public static function getUserId()
+    {
+        return $_SESSION['user_id'] ?? null;
+    }
+
+    public static function getUsername(): ?string
+    {
+        return $_SESSION['username'] ?? null;
+    }
+}
+
+================================================================================
+文件: core/CSRF.php
+路径: d:\train_ticket_php\core\CSRF.php
+================================================================================
+<?php
+
+class CSRF
+{
+    public static function generateToken(): string
+    {
+        return Session::setCsrfToken();
+    }
+
+    public static function getToken(): string
+    {
+        return Session::getCsrfToken();
+    }
+
+    public static function validateToken(?string $token): bool
+    {
+        return Session::validateCsrfToken($token);
+    }
+
+    public static function regeneratToken(): string
+    {
+        return Session::regenerateCsrfToken();
+    }
+
+    public static function getFieldName(): string
+    {
+        return CSRF_TOKEN_NAME;
+    }
+
+    public static function getField(): string
+    {
+        return '<input type="hidden" name="' . self::getFieldName() . '" value="' . self::getToken() . '">';
+    }
+
+    public static function validateRequest(): bool
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            return true;
+        }
+
+        $token = $_POST[CSRF_TOKEN_NAME] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        return self::validateToken($token);
+    }
+
+    public static function requireValid(): void
+    {
+        if (!self::validateRequest()) {
+            http_response_code(403);
+            if (Session::isLoggedIn()) {
+                Session::setFlash('error', 'CSRF 验证失败，请重试');
+                header('Location: ' . $_SERVER['HTTP_REFERER'] ?? 'index.php');
+            } else {
+                header('Location: login.php');
+            }
+            exit;
+        }
+
+        self::regeneratToken();
+    }
+}
+
+================================================================================
+文件: core/Validator.php
+路径: d:\train_ticket_php\core\Validator.php
+================================================================================
+<?php
+
+class Validator
+{
+    private $errors = [];
+
+    public function required(string $field, string $value, string $message = null): Validator
+    {
+        if (empty(trim($value))) {
+            $this->errors[$field][] = $message ?? "{$field}不能为空";
+        }
+        return $this;
+    }
+
+    public function minLength(string $field, string $value, int $length, string $message = null): Validator
+    {
+        if (mb_strlen($value) < $length) {
+            $this->errors[$field][] = $message ?? "{$field}长度不能少于{$length}个字符";
+        }
+        return $this;
+    }
+
+    public function maxLength(string $field, string $value, int $length, string $message = null): Validator
+    {
+        if (mb_strlen($value) > $length) {
+            $this->errors[$field][] = $message ?? "{$field}长度不能超过{$length}个字符";
+        }
+        return $this;
+    }
+
+    public function email(string $field, string $value, string $message = null): Validator
+    {
+        if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            $this->errors[$field][] = $message ?? "{$field}格式不正确";
+        }
+        return $this;
+    }
+
+    public function phone(string $field, string $value, string $message = null): Validator
+    {
+        if (!preg_match('/^1[3-9]\d{9}$/', $value)) {
+            $this->errors[$field][] = $message ?? "{$field}格式不正确";
+        }
+        return $this;
+    }
+
+    public function idCard(string $field, string $value, string $message = null): Validator
+    {
+        if (!preg_match('/^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]$/', $value)) {
+            $this->errors[$field][] = $message ?? "{$field}格式不正确";
+        }
+        return $this;
+    }
+
+    public function pattern(string $field, string $value, string $pattern, string $message = null): Validator
+    {
+        if (!preg_match($pattern, $value)) {
+            $this->errors[$field][] = $message ?? "{$field}格式不正确";
+        }
+        return $this;
+    }
+
+    public function equals(string $field, string $value, string $compareField, string $compareValue, string $message = null): Validator
+    {
+        if ($value !== $compareValue) {
+            $this->errors[$field][] = $message ?? "{$field}与{$compareField}不一致";
+        }
+        return $this;
+    }
+
+    public function in(string $field, string $value, array $allowed, string $message = null): Validator
+    {
+        if (!in_array($value, $allowed)) {
+            $this->errors[$field][] = $message ?? "{$field}值不允许";
+        }
+        return $this;
+    }
+
+    public function isUnique(string $field, string $value, string $table, string $column, int $excludeId = null, string $message = null): Validator
+    {
+        $sql = "SELECT COUNT(*) FROM {$table} WHERE {$column} = ?";
+        $params = [$value];
+
+        if ($excludeId !== null) {
+            $sql .= " AND id != ?";
+            $params[] = $excludeId;
+        }
+
+        $count = Database::fetch($sql, $params);
+        if ($count && $count['COUNT(*)'] > 0) {
+            $this->errors[$field][] = $message ?? "{$field}已被使用";
+        }
+        return $this;
+    }
+
+    public function exists(string $field, string $value, string $table, string $column, string $message = null): Validator
+    {
+        $sql = "SELECT COUNT(*) FROM {$table} WHERE {$column} = ?";
+        $count = Database::fetch($sql, [$value]);
+        if (!$count || $count['COUNT(*)'] == 0) {
+            $this->errors[$field][] = $message ?? "{$field}不存在";
+        }
+        return $this;
+    }
+
+    public function numeric(string $field, $value, string $message = null): Validator
+    {
+        if (!is_numeric($value)) {
+            $this->errors[$field][] = $message ?? "{$field}必须是数字";
+        }
+        return $this;
+    }
+
+    public function positive(string $field, $value, string $message = null): Validator
+    {
+        if (!is_numeric($value) || $value <= 0) {
+            $this->errors[$field][] = $message ?? "{$field}必须是正数";
+        }
+        return $this;
+    }
+
+    public function date(string $field, string $value, string $message = null): Validator
+    {
+        $d = DateTime::createFromFormat('Y-m-d', $value);
+        if (!($d && $d->format('Y-m-d') === $value)) {
+            $this->errors[$field][] = $message ?? "{$field}日期格式不正确";
+        }
+        return $this;
+    }
+
+    public function datetime(string $field, string $value, string $message = null): Validator
+    {
+        $d = DateTime::createFromFormat('Y-m-d H:i:s', $value);
+        if (!($d && $d->format('Y-m-d H:i:s') === $value)) {
+            $this->errors[$field][] = $message ?? "{$field}日期时间格式不正确";
+        }
+        return $this;
+    }
+
+    public function futureDate(string $field, string $value, string $message = null): Validator
+    {
+        $inputDate = strtotime($value);
+        $today = strtotime(date('Y-m-d'));
+
+        if ($inputDate === false || $inputDate < $today) {
+            $this->errors[$field][] = $message ?? "{$field}必须是未来的日期";
+        }
+        return $this;
+    }
+
+    public function getErrors(): array
+    {
+        return $this->errors;
+    }
+
+    public function hasErrors(): bool
+    {
+        return !empty($this->errors);
+    }
+
+    public function getFirstError(string $field): string
+    {
+        return $this->errors[$field][0] ?? '';
+    }
+
+    public function getFirstErrorMessage(): string
+    {
+        foreach ($this->errors as $fieldErrors) {
+            return $fieldErrors[0];
+        }
+        return '';
+    }
+}
+
+================================================================================
+文件: core/SecurityScanner.php
+路径: d:\train_ticket_php\core\SecurityScanner.php
+================================================================================
+<?php
+
+class SecurityScanner
+{
+    private $results = [];
+    private $scanPath;
+    private $vulnerabilities = [];
+
+    public function __construct(string $scanPath = null)
+    {
+        $this->scanPath = $scanPath ?? dirname(__DIR__);
+        $this->vulnerabilities = [
+            'sql_injection' => [
+                'name' => 'SQL注入漏洞',
+                'severity' => 'high',
+                'patterns' => [
+                    '/\$_(GET|POST|REQUEST)\s*\[\s*[\'"]([^\'"]+)[\'"]\s*\]\s*.*?\s*(SELECT|INSERT|UPDATE|DELETE|DROP|UNION)/i',
+                    '/query\s*\(\s*["\'].*?\$/i',
+                    '/exec\s*\(\s*["\'].*?\$/i',
+                    '/mysqli_query\s*\(\s*\$[^,]+,\s*["\'].*?\$/i',
+                ],
+                'recommendation' => '使用参数化查询或预处理语句'
+            ],
+            'xss' => [
+                'name' => 'XSS跨站脚本漏洞',
+                'severity' => 'high',
+                'patterns' => [
+                    '/echo\s+\$_(GET|POST|REQUEST)\s*\[\s*[\'"][^\'"]+[\'"]\s*\]/',
+                    '/echo\s+[^;]*?\.(GET|POST|REQUEST)\s*\[\s*[\'"][^\'"]+[\'"]\s*\]/',
+                    '/print\s+\$_(GET|POST|REQUEST)/',
+                ],
+                'recommendation' => '使用htmlspecialchars()或htmlentities()进行输出编码'
+            ],
+            // ... 更多漏洞模式
+        ];
+    }
+
+    public function scan(): array
+    {
+        $this->results = [];
+        $this->scanDirectory($this->scanPath);
+        return $this->results;
+    }
+
+    private function scanDirectory(string $dir): void
+    {
+        $files = scandir($dir);
+        foreach ($files as $file) {
+            if ($file === '.' || $file === '..' || $file === '.trae') {
+                continue;
+            }
+            $path = $dir . DIRECTORY_SEPARATOR . $file;
+            if (is_dir($path)) {
+                $this->scanDirectory($path);
+            } elseif (is_file($path) && pathinfo($path, PATHINFO_EXTENSION) === 'php') {
+                $this->scanFile($path);
+            }
+        }
+    }
+
+    private function scanFile(string $filePath): void
+    {
+        $content = file_get_contents($filePath);
+        $relativePath = str_replace($this->scanPath . DIRECTORY_SEPARATOR, '', $filePath);
+
+        foreach ($this->vulnerabilities as $type => $vuln) {
+            foreach ($vuln['patterns'] as $pattern) {
+                if (preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    foreach ($matches[0] as $match) {
+                        $lineNumber = $this->getLineNumber($content, $match[1]);
+                        $codeSnippet = $this->getCodeSnippet($content, $match[1], $lineNumber);
+
+                        $this->results[] = [
+                            'file' => $relativePath,
+                            'line' => $lineNumber,
+                            'type' => $type,
+                            'name' => $vuln['name'],
+                            'severity' => $vuln['severity'],
+                            'code' => $codeSnippet,
+                            'recommendation' => $vuln['recommendation']
+                        ];
+                    }
+                }
+            }
+        }
+    }
+
+    public function getSecurityScore(): int
+    {
+        // 计算安全评分
+    }
+
+    public function getRecommendations(): array
+    {
+        // 获取修复建议
+    }
+}
+
+================================================================================
+文件: config/constants.php
+路径: d:\train_ticket_php\config\constants.php
+================================================================================
+<?php
+
+define('ORDER_STATUS_PENDING', 'pending');
+define('ORDER_STATUS_PAID', 'paid');
+define('ORDER_STATUS_REFUNDED', 'refunded');
+
+define('USER_STATUS_ACTIVE', 1);
+define('USER_STATUS_INACTIVE', 0);
+
+define('TRAIN_STATUS_RUNNING', 1);
+define('TRAIN_STATUS_STOPPED', 0);
+
+define('SEAT_STATUS_AVAILABLE', 1);
+define('SEAT_STATUS_OCCUPIED', 0);
+
+define('DB_HOST', '127.0.0.1');
+define('DB_PORT', '3306');
+define('DB_NAME', 'train_ticket');
+define('DB_USER', 'train_ticket');
+define('DB_PASS', '123456');
+define('DB_CHARSET', 'utf8mb4');
+
+define('SESSION_LIFETIME', 1800);
+define('SESSION_NAME', 'TRAIN_SESSION');
+
+define('CSRF_TOKEN_NAME', 'csrf_token');
+define('CSRF_TOKEN_LENGTH', 32);
+
+define('PASSWORD_COST', 12);
+
+================================================================================
+文件: config/database.php
+路径: d:\train_ticket_php\config\database.php
+================================================================================
+<?php
+
+return [
+    'host' => '127.0.0.1',
+    'port' => '3306',
+    'dbname' => 'train_ticket',
+    'username' => 'train_ticket',
+    'password' => '123456',
+    'charset' => 'utf8mb4',
+    'options' => [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+        PDO::ATTR_STRINGIFY_FETCHES => false,
+    ],
+];
+
+================================================================================
+文件: config/app.php
+路径: d:\train_ticket_php\config\app.php
+================================================================================
+<?php
+
+return [
+    'app_name' => '火车票购买系统',
+    'app_version' => '2.0.0',
+    'timezone' => 'Asia/Shanghai',
+    'debug' => false,
+    'charset' => 'utf-8',
+    'lang' => 'zh-CN',
+];
+
+================================================================================
+文件: init.sql (部分内容)
+路径: d:\train_ticket_php\init.sql
+================================================================================
+-- 火车票订票系统数据库
+DROP DATABASE IF EXISTS train_ticket;
+CREATE DATABASE train_ticket DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
+USE train_ticket;
+
+-- 用户表
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(80) NOT NULL UNIQUE COMMENT '用户名',
+    password VARCHAR(255) NOT NULL COMMENT '密码',
+    real_name VARCHAR(80) COMMENT '真实姓名',
+    id_card VARCHAR(18) UNIQUE COMMENT '身份证号',
+    phone VARCHAR(20) COMMENT '手机号',
+    email VARCHAR(120) COMMENT '邮箱',
+    is_admin TINYINT(1) DEFAULT 0 COMMENT '是否管理员',
+    status TINYINT(1) DEFAULT 1 COMMENT '账号状态',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- 车站表
+CREATE TABLE IF NOT EXISTS stations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    station_name VARCHAR(80) NOT NULL UNIQUE COMMENT '车站名称',
+    city VARCHAR(80) NOT NULL COMMENT '所在城市',
+    province VARCHAR(80) NOT NULL COMMENT '所在省份',
+    station_code VARCHAR(20) NOT NULL UNIQUE COMMENT '车站代码'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- 列车表
+CREATE TABLE IF NOT EXISTS trains (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    train_no VARCHAR(20) NOT NULL UNIQUE COMMENT '列车车次',
+    train_type VARCHAR(20) NOT NULL COMMENT '列车类型：高铁G、动车D、普快K、特快T',
+    start_station VARCHAR(80) NOT NULL COMMENT '出发站',
+    end_station VARCHAR(80) NOT NULL COMMENT '到达站',
+    start_time DATETIME NOT NULL COMMENT '出发时间',
+    end_time DATETIME NOT NULL COMMENT '到达时间',
+    duration_minutes INT NOT NULL COMMENT '行程时长（分钟）',
+    price DECIMAL(10,2) NOT NULL COMMENT '基准票价',
+    total_seats INT DEFAULT 200 COMMENT '总座位数',
+    seats_business INT DEFAULT 0 COMMENT '商务座数量',
+    seats_first_class INT DEFAULT 0 COMMENT '一等座数量',
+    seats_second_class INT DEFAULT 0 COMMENT '二等座数量',
+    seats_sleeper_soft INT DEFAULT 0 COMMENT '软卧数量',
+    seats_sleeper_hard INT DEFAULT 0 COMMENT '硬卧数量',
+    seats_ordinary INT DEFAULT 0 COMMENT '硬座数量',
+    running_days VARCHAR(20) DEFAULT '1234567' COMMENT '运行日',
+    status TINYINT(1) DEFAULT 1 COMMENT '状态：1-正常，0-停运',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_route_date (start_station, end_station, start_time, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- [更多表结构...]
+-- 座位类型表、座位表、订单表、车票库存表、管理员操作日志表、用户登录日志表、乘客信息表、用户收货地址表
+
+-- 插入座位类型数据
+INSERT INTO seat_types (type_code, type_name, price_multiplier, description) VALUES
+('business', '商务座', 1.80, '最舒适的座位，位于列车两端'),
+('first_class', '一等座', 1.50, '宽敞舒适，适合长途旅行'),
+('second_class', '二等座', 1.00, '普通座位，经济实惠'),
+('sleeper_soft', '软卧', 1.60, '软卧铺位，适合过夜行程'),
+('sleeper_hard', '硬卧', 1.20, '硬卧铺位，经济型过夜选择'),
+('seat_ordinary', '硬座', 0.80, '普通硬座，最经济的选择');
+
+-- [更多初始化数据和存储过程...]
+
+================================================================================
+
+三、项目结构总结
+================================================================================
+
+项目名称: 火车票购买系统
+项目版本: 2.0.0
+PHP版本要求: PHP 7.4+
+数据库: MySQL 5.7+
+
+目录结构:
+train_ticket_php/
+├── index.php              # 首页
+├── login.php              # 登录页
+├── register.php           # 注册页
+├── search.php             # 车票查询
+├── buy.php                # 购票页（旧版）
+├── buy_new.php            # 购票页（新版）
+├── orders.php             # 我的订单
+├── order_detail.php       # 订单详情
+├── refund.php             # 退票
+├── profile.php            # 个人信息
+├── logout.php             # 退出登录
+├── config.php              # 主配置
+├── style.css              # 主样式
+├── init.sql               # 数据库初始化
+├── core/                  # 核心类
+│   ├── Database.php       # 数据库类
+│   ├── Session.php        # 会话类
+│   ├── CSRF.php           # CSRF防护
+│   ├── Validator.php      # 验证器
+│   └── SecurityScanner.php # 安全扫描
+├── config/                # 配置文件
+│   ├── constants.php      # 常量
+│   ├── database.php       # 数据库配置
+│   └── app.php            # 应用配置
+├── admin/                 # 管理后台
+│   ├── index.php          # 管理首页
+│   ├── trains.php         # 车次管理
+│   ├── trains_g.php       # 高铁管理
+│   ├── trains_d.php       # 动车管理
+│   ├── add_train.php      # 添加车次
+│   ├── edit_train.php     # 编辑车次
+│   ├── delete_train.php   # 删除车次
+│   ├── orders.php         # 订单管理
+│   ├── order_detail.php   # 订单详情
+│   ├── order_refund.php   # 退票处理
+│   ├── passengers.php      # 乘客列表
+│   ├── admins.php         # 管理员列表
+│   ├── admin_detail.php   # 管理员详情
+│   ├── security.php       # 安全扫描
+│   ├── regenerate_train_inventory.php  # 重新生成车次数据
+│   ├── regenerate_all_trains.php       # 批量重新生成
+│   ├── batch_update_inventory.php     # 批量更新余票
+│   └── fix_seat_data.php  # 修复座位数据
+└── static/
+    └── css/
+        └── style.css      # 静态样式
+
+技术栈:
+- 后端: PHP 7.4+
+- 数据库: MySQL 5.7+ / MariaDB 10.3+
+- 前端: HTML5, CSS3, JavaScript
+- 框架: 原生PHP (无框架依赖)
+- 安全: CSRF防护, SQL注入防护, XSS防护
+
+主要功能模块:
+1. 用户模块: 注册、登录、退出、信息管理
+2. 车票模块: 车次查询、票务购买、座位选择
+3. 订单模块: 订单管理、订单详情、退票
+4. 管理后台: 车次管理、订单管理、用户管理、安全扫描
+
+================================================================================
+
+文件清单结束
+================================================================================
